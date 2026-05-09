@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JobSense — Công cụ dự đoán tuyển dụng</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --blue: #2563eb;
+    --blue-light: #3b82f6;
+    --blue-bg: #eff6ff;
+    --orange: #f97316;
+    --green: #16a34a;
+    --green-light: #22c55e;
+    --red: #ef4444;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-400: #9ca3af;
+    --gray-500: #6b7280;
+    --gray-600: #4b5563;
+    --gray-700: #374151;
+    --gray-800: #1f2937;
+    --gray-900: #111827;
+    --white: #ffffff;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+    --shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+    --shadow-md: 0 4px 6px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.06);
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--gray-100);
+    color: var(--gray-800);
+    font-size: 13px;
+    min-height: 100vh;
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    background: var(--white);
+    border-bottom: 1px solid var(--gray-200);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: var(--shadow-sm);
+  }
+  .topbar-brand { display: flex; align-items: center; gap: 10px; }
+  .brand-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--blue); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px;
+  }
+  .brand-text h1 { font-size: 15px; font-weight: 700; color: var(--gray-900); }
+  .brand-text p { font-size: 11px; color: var(--gray-500); margin-top: 1px; }
+  .topbar-right { display: flex; align-items: center; gap: 16px; }
+  .total-badge {
+    text-align: right;
+  }
+  .total-badge .num { font-size: 22px; font-weight: 700; color: var(--blue); line-height: 1; }
+  .total-badge .lbl { font-size: 11px; color: var(--gray-500); }
+
+  /* ── LAYOUT ── */
+  .layout { display: flex; height: calc(100vh - 53px); }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 220px; min-width: 220px; background: var(--white);
+    border-right: 1px solid var(--gray-200);
+    padding: 16px 14px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .sidebar h3 { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--gray-400); margin-bottom: 6px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group label { font-size: 11px; font-weight: 500; color: var(--gray-600); }
+  .form-group label span { color: var(--red); }
+  .form-control {
+    border: 1px solid var(--gray-200); border-radius: 6px;
+    padding: 7px 10px; font-size: 12px; color: var(--gray-800);
+    background: var(--gray-50); outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    font-family: inherit;
+  }
+  .form-control:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+  select.form-control { cursor: pointer; }
+
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .btn-analyze {
+    background: var(--blue); color: #fff; border: none; border-radius: 8px;
+    padding: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: background .15s, transform .1s;
+    font-family: inherit; width: 100%;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-analyze:hover { background: #1d4ed8; }
+  .btn-analyze:active { transform: scale(.98); }
+
+  .shortcut-section { border-top: 1px solid var(--gray-100); padding-top: 12px; }
+  .shortcut-label { font-size: 10px; color: var(--gray-400); margin-bottom: 6px; font-weight: 500; }
+  .shortcut-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag {
+    background: var(--gray-100); border: 1px solid var(--gray-200);
+    border-radius: 4px; padding: 3px 8px; font-size: 11px; color: var(--gray-600);
+    cursor: pointer; transition: all .15s;
+  }
+  .tag:hover { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
+
+  .sidebar-footer {
+    margin-top: auto; padding-top: 12px; border-top: 1px solid var(--gray-100);
+    font-size: 10px; color: var(--gray-400); line-height: 1.6;
+  }
+  .status-dot { display: inline-block; width: 6px; height: 6px; background: var(--green-light); border-radius: 50%; margin-right: 4px; }
+
+  /* ── MAIN ── */
+  .main { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* ── RESULT HEADER ── */
+  .result-header {
+    background: var(--white); border-radius: var(--radius-lg); padding: 16px 20px;
+    box-shadow: var(--shadow);
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  }
+  .result-title { flex: 1; }
+  .result-title h2 { font-size: 20px; font-weight: 700; color: var(--gray-900); }
+  .result-title .sub { font-size: 12px; color: var(--gray-500); margin-top: 2px; }
+  .result-tags { display: flex; gap: 8px; align-items: center; }
+  .result-tag {
+    background: var(--blue-bg); color: var(--blue); border: 1px solid #bfdbfe;
+    border-radius: 20px; padding: 3px 12px; font-size: 12px; font-weight: 500;
+  }
+  .result-match { font-size: 12px; color: var(--gray-500); }
+
+  /* ── TREND CARD ── */
+  .trend-card {
+    background: var(--white); border-radius: var(--radius-lg); padding: 16px 20px;
+    box-shadow: var(--shadow);
+  }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .card-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--gray-500); }
+  .change-badge {
+    background: #dcfce7; color: var(--green); border-radius: 6px;
+    padding: 3px 10px; font-size: 12px; font-weight: 600;
+  }
+  .trend-stats { display: flex; gap: 32px; margin-top: 10px; }
+  .trend-stat { }
+  .trend-stat .val { font-size: 22px; font-weight: 700; color: var(--gray-900); }
+  .trend-stat .lbl { font-size: 11px; color: var(--gray-500); }
+  .trend-note { font-size: 11px; color: var(--gray-400); margin-top: 6px; }
+  .chart-wrap { height: 160px; position: relative; }
+
+  /* ── GRID 2 CARDS ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+  .info-card {
+    background: var(--white); border-radius: var(--radius-lg); padding: 16px 20px;
+    box-shadow: var(--shadow);
+  }
+  .info-card .card-title { margin-bottom: 10px; }
+
+  /* market demand */
+  .demand-big { font-size: 28px; font-weight: 800; color: var(--orange); margin-bottom: 2px; }
+  .demand-sub { font-size: 12px; color: var(--gray-500); }
+
+  /* hiring difficulty */
+  .gauge-wrap { display: flex; align-items: center; gap: 16px; margin-top: 4px; }
+  .gauge-arc { position: relative; width: 80px; height: 50px; }
+  .gauge-arc canvas { position: absolute; top: 0; left: 0; }
+  .gauge-text { }
+  .gauge-score { font-size: 26px; font-weight: 800; color: var(--green); line-height: 1; }
+  .gauge-label { font-size: 12px; color: var(--green); font-weight: 600; }
+  .gauge-sub { font-size: 11px; color: var(--gray-500); margin-top: 2px; }
+
+  /* bar list */
+  .bar-list { display: flex; flex-direction: column; gap: 8px; }
+  .bar-item { }
+  .bar-item-header { display: flex; justify-content: space-between; margin-bottom: 3px; }
+  .bar-item-label { font-size: 12px; color: var(--gray-700); font-weight: 500; }
+  .bar-item-val { font-size: 12px; color: var(--gray-600); }
+  .bar-track { height: 6px; background: var(--gray-100); border-radius: 99px; }
+  .bar-fill { height: 6px; background: var(--blue); border-radius: 99px; transition: width .6s cubic-bezier(.22,1,.36,1); }
+  .bar-fill.orange { background: var(--orange); }
+  .bar-fill.green { background: var(--green); }
+
+  /* skill section */
+  .skills-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .skill-chip {
+    background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 3px;
+    transition: border-color .15s, box-shadow .15s; cursor: default;
+  }
+  .skill-chip:hover { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(37,99,235,.08); }
+  .skill-chip-name { font-size: 11px; font-weight: 600; color: var(--gray-700); }
+  .skill-chip-bar { height: 4px; background: var(--gray-200); border-radius: 99px; margin: 2px 0; }
+  .skill-chip-fill { height: 4px; border-radius: 99px; }
+  .skill-chip-count { font-size: 10px; color: var(--gray-500); }
+
+  .skill-colors { --c0:#3b82f6;--c1:#8b5cf6;--c2:#06b6d4;--c3:#f97316;--c4:#10b981;--c5:#f43f5e;--c6:#a3e635;--c7:#fbbf24;--c8:#ec4899; }
+
+  /* country radar / chart */
+  .chart-container { height: 200px; position: relative; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 2px; background: var(--gray-100); border-radius: 8px; padding: 3px; margin-bottom: 12px; }
+  .tab { flex: 1; text-align: center; padding: 6px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; color: var(--gray-500); cursor: pointer; transition: all .15s; }
+  .tab.active { background: var(--white); color: var(--blue); box-shadow: var(--shadow-sm); }
+
+  /* footer note */
+  .page-footer { font-size: 10px; color: var(--gray-400); display: flex; justify-content: space-between; padding: 4px 0 2px; }
+
+  /* loading overlay */
+  .loading { display: none; position: fixed; inset: 0; background: rgba(255,255,255,.7); z-index: 999; align-items: center; justify-content: center; flex-direction: column; gap: 10px; }
+  .loading.show { display: flex; }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--gray-200); border-top-color: var(--blue); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .skeleton { background: linear-gradient(90deg, var(--gray-100) 25%, var(--gray-50) 50%, var(--gray-100) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 4px; }
+  @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div class="loading" id="loadingOverlay">
+  <div class="spinner"></div>
+  <span style="font-size:13px;color:var(--gray-600);font-weight:500;">Đang phân tích dữ liệu…</span>
+</div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <div class="brand-icon">J</div>
+    <div class="brand-text">
+      <h1>JobSense — Công cụ dự đoán tuyển dụng</h1>
+      <p>12,372 Bài viết tuyển dụng · Đông Nam Á · 08/2024 – 04/2026</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="total-badge">
+      <div class="num">12,372</div>
+      <div class="lbl">Tổng các công việc tuyển dụng</div>
+    </div>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div>
+      <h3>Thông tin tìm kiếm</h3>
+
+      <div class="form-group">
+        <label>Vị trí / Từ khóa <span>*</span></label>
+        <input type="text" id="keyword" class="form-control" placeholder="VD: Sales Manager" value="Sales Manager">
+      </div>
+
+      <div class="row-2" style="margin-top:8px;">
+        <div class="form-group">
+          <label>Tháng</label>
+          <select class="form-control" id="selMonth">
+            <option value="1">Tháng 1</option><option value="2">Tháng 2</option>
+            <option value="3">Tháng 3</option><option value="4" selected>Tháng 4</option>
+            <option value="5">Tháng 5</option><option value="6">Tháng 6</option>
+            <option value="7">Tháng 7</option><option value="8">Tháng 8</option>
+            <option value="9">Tháng 9</option><option value="10">Tháng 10</option>
+            <option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Năm</label>
+          <select class="form-control" id="selYear">
+            <option value="2025">2025</option>
+            <option value="2026" selected>2026</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-top:8px;">
+        <label>Quốc gia</label>
+        <select class="form-control" id="selCountry">
+          <option value="all">Tất cả ASEAN-6</option>
+          <option value="Vietnam">Vietnam</option>
+          <option value="Singapore">Singapore</option>
+          <option value="Philippines">Philippines</option>
+          <option value="Malaysia">Malaysia</option>
+          <option value="Indonesia">Indonesia</option>
+          <option value="Thailand">Thailand</option>
+        </select>
+      </div>
+
+      <button class="btn-analyze" style="margin-top:12px;" onclick="runAnalysis()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        Phân tích
+      </button>
+    </div>
+
+    <div class="shortcut-section">
+      <div class="shortcut-label">Thử nhanh:</div>
+      <div class="shortcut-tags">
+        <span class="tag" onclick="setKeyword('Sales Manager')">Sales Manager</span>
+        <span class="tag" onclick="setKeyword('Data Engineer')">Data Engineer</span>
+        <span class="tag" onclick="setKeyword('HR Manager')">HR Manager</span>
+        <span class="tag" onclick="setKeyword('Marketing Lead')">Marketing Lead</span>
+        <span class="tag" onclick="setKeyword('Business Development')">Business Development</span>
+        <span class="tag" onclick="setKeyword('Account Manager')">Account Manager</span>
+        <span class="tag" onclick="setKeyword('Product Manager')">Product Manager</span>
+        <span class="tag" onclick="setKeyword('Operations Manager')">Operations Manager</span>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div>12,372 Bài viết tuyển dụng</div>
+      <div>VN · PH · MY · SG · TH · ID</div>
+      <div><span class="status-dot"></span>Sẵn sàng phân tích</div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main" id="mainContent">
+
+    <!-- Result Header -->
+    <div class="result-header" id="resultHeader">
+      <div class="result-title">
+        <h2 id="resultTitle">Sales Manager</h2>
+        <div class="sub" id="resultSub">Tháng 4/2026 · Tất cả ASEAN-6</div>
+      </div>
+      <div class="result-tags">
+        <span class="result-tag" id="resultCategory">Sales</span>
+        <span class="result-match" id="resultMatch">1,260 Công việc tuyển dụng khớp từ khóa</span>
+      </div>
+    </div>
+
+    <!-- Trend Chart -->
+    <div class="trend-card">
+      <div class="card-header">
+        <span class="card-title">Biến động nhu cầu theo thời gian</span>
+        <span class="change-badge" id="changeBadge">+18% so với tháng trước</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="trendChart"></canvas>
+      </div>
+      <div class="trend-stats">
+        <div class="trend-stat">
+          <div class="val" id="avgPerMonth">557</div>
+          <div class="lbl">Trung bình / tháng</div>
+        </div>
+        <div class="trend-stat">
+          <div class="val" id="avgChange" style="color:var(--green)">+287</div>
+          <div class="lbl">Thay đổi trung bình / tháng</div>
+        </div>
+      </div>
+      <div class="trend-note" id="trendNote">Xu hướng: Tăng mạnh · Cao nhất: 4,656 · Thấp nhất: 1</div>
+    </div>
+
+    <!-- Row 1: Demand + Difficulty + Market -->
+    <div class="grid-3">
+      <!-- Market Demand -->
+      <div class="info-card">
+        <div class="card-title">Nhu cầu thị trường</div>
+        <div class="demand-big" id="demandLevel">Cao</div>
+        <div class="demand-sub" id="demandSub">1,260 Công việc · chỉ số 72/100</div>
+        <div style="margin-top:10px;">
+          <div style="height:8px;background:var(--gray-100);border-radius:99px;overflow:hidden;">
+            <div id="demandBar" style="height:8px;background:linear-gradient(90deg,#f97316,#ef4444);border-radius:99px;width:72%;transition:width .6s;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hiring Difficulty -->
+      <div class="info-card">
+        <div class="card-title">Độ khó tuyển dụng</div>
+        <div class="gauge-wrap">
+          <canvas id="gaugeCanvas" width="90" height="56"></canvas>
+          <div class="gauge-text">
+            <div class="gauge-score" id="gaugeScore">33</div>
+            <div class="gauge-label" id="gaugeLabel">Dễ</div>
+            <div class="gauge-sub" id="gaugeSub">Nguồn ứng viên dồi dào</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Job Type -->
+      <div class="info-card">
+        <div class="card-title">Loại hình công việc</div>
+        <div class="bar-list" id="jobTypeList" style="margin-top:4px;"></div>
+      </div>
+    </div>
+
+    <!-- Row 2: Market + Job Level -->
+    <div class="grid-2">
+      <!-- Recruitment Market by Country -->
+      <div class="info-card">
+        <div class="card-title" style="margin-bottom:10px;">Thị trường tuyển dụng</div>
+        <div class="bar-list" id="countryList"></div>
+      </div>
+
+      <!-- Job Level -->
+      <div class="info-card">
+        <div class="card-title" style="margin-bottom:10px;">Cấp bậc công việc</div>
+        <div class="bar-list" id="levelList"></div>
+      </div>
+    </div>
+
+    <!-- Skills Section -->
+    <div class="info-card">
+      <div class="card-header">
+        <span class="card-title">Phân tích kỹ năng theo thị trường</span>
+        <div style="display:flex;gap:6px;align-items:center;font-size:11px;color:var(--gray-400);">Dựa trên dữ liệu mô tả công việc</div>
+      </div>
+
+      <!-- Skill tabs -->
+      <div class="tabs" id="skillTabs">
+        <div class="tab active" onclick="switchSkillView('overview',this)">Tổng quan</div>
+        <div class="tab" onclick="switchSkillView('country',this)">Theo quốc gia</div>
+      </div>
+
+      <!-- Skill overview -->
+      <div id="skillOverview" class="skills-grid skill-colors"></div>
+
+      <!-- Skill by country chart -->
+      <div id="skillCountryView" style="display:none;">
+        <div class="chart-container">
+          <canvas id="skillCountryChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="page-footer">
+      <span>Dữ liệu: Bài viết tuyển dụng trên LinkedIn · Đông Nam Á · 08/2024 – 04/2026</span>
+      <span>Khai phá dữ liệu 2026</span>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+const RAW = {
+  monthly: [
+    {m:"T8/24",count:17},{m:"T9/24",count:5},{m:"T10/24",count:6},{m:"T11/24",count:39},
+    {m:"T12/24",count:15},{m:"T1/25",count:16},{m:"T2/25",count:31},{m:"T3/25",count:28},
+    {m:"T4/25",count:33},{m:"T5/25",count:91},{m:"T6/25",count:72},{m:"T7/25",count:49},
+    {m:"T8/25",count:65},{m:"T9/25",count:104},{m:"T10/25",count:294},{m:"T11/25",count:256},
+    {m:"T12/25",count:273},{m:"T1/26",count:569},{m:"T2/26",count:987},{m:"T3/26",count:4353},{m:"T4/26",count:4656}
+  ],
+  country: {Vietnam:1617,Singapore:2070,Philippines:2064,Malaysia:1933,Indonesia:1349,Thailand:3339},
+  level: {"Mid-Level":5551,"Entry":2647,"Associate":1314,"Manager":902,"Executive":582,"Director":507,"Senior":322},
+  jobType: {"Full-time":5077,"Internship":4355,"Contract":2690,"Temporary":137,"Volunteer":63},
+  kwMatch: {"Sales Manager":1260,"Account Manager":1575,"Business Development":1135,"Sales Executive":865,"Account Executive":569,"Sales Representative":278},
+  skills: {
+    "Technical":4501,"Tools":6165,"Data & Digital":3416,"Business":7923,
+    "Communication":6241,"Leadership":5499,"Cognitive":2775,"Self-Management":6473,"Language":5161
+  },
+  skillByCountry: {
+    Vietnam:      {Technical:369,Tools:775,"Data & Digital":380,Business:975,Communication:669,Leadership:657,Cognitive:324,"Self-Management":747,Language:550},
+    Singapore:    {Technical:680,Tools:1248,"Data & Digital":688,Business:1409,Communication:1195,Leadership:1075,Cognitive:684,"Self-Management":1342,Language:458},
+    Philippines:  {Technical:1662,Tools:891,"Data & Digital":552,Business:1423,Communication:1135,Leadership:942,Cognitive:339,"Self-Management":1028,Language:101},
+    Malaysia:     {Technical:377,Tools:987,"Data & Digital":529,Business:1315,Communication:1096,Leadership:830,Cognitive:426,"Self-Management":1135,Language:1908},
+    Indonesia:    {Technical:470,Tools:639,"Data & Digital":396,Business:755,Communication:595,Leadership:520,Cognitive:224,"Self-Management":552,Language:303},
+    Thailand:     {Technical:943,Tools:1625,"Data & Digital":871,Business:2046,Communication:1551,Leadership:1475,Cognitive:778,"Self-Management":1669,Language:1841}
+  }
+};
+
+const KW_MAP = {
+  "sales manager":{cat:"Sales",match:1260,demand:"Cao",demandScore:72,difficulty:33,diffLabel:"Dễ",diffSub:"Nguồn ứng viên dồi dào"},
+  "account manager":{cat:"Sales",match:1575,demand:"Cao",demandScore:76,difficulty:38,diffLabel:"Dễ",diffSub:"Nguồn ứng viên dồi dào"},
+  "business development":{cat:"Business",match:1135,demand:"Cao",demandScore:68,difficulty:55,diffLabel:"Trung bình",diffSub:"Cạnh tranh vừa phải"},
+  "sales executive":{cat:"Sales",match:865,demand:"Trung bình",demandScore:52,difficulty:28,diffLabel:"Dễ",diffSub:"Nhiều ứng viên phù hợp"},
+  "account executive":{cat:"Sales",match:569,demand:"Trung bình",demandScore:48,difficulty:32,diffLabel:"Dễ",diffSub:"Nguồn ứng viên dồi dào"},
+  "sales representative":{cat:"Sales",match:278,demand:"Trung bình",demandScore:44,difficulty:22,diffLabel:"Dễ",diffSub:"Nguồn ứng viên rộng"},
+  "hr manager":{cat:"HR",match:95,demand:"Thấp",demandScore:28,difficulty:62,diffLabel:"Trung bình",diffSub:"Yêu cầu kỹ năng đặc thù"},
+  "data engineer":{cat:"Tech",match:140,demand:"Trung bình",demandScore:58,difficulty:78,diffLabel:"Khó",diffSub:"Thiếu hụt nguồn ứng viên"},
+  "marketing lead":{cat:"Marketing",match:452,demand:"Trung bình",demandScore:50,difficulty:60,diffLabel:"Trung bình",diffSub:"Cạnh tranh vừa phải"},
+  "product manager":{cat:"Product",match:140,demand:"Trung bình",demandScore:55,difficulty:72,diffLabel:"Khó",diffSub:"Kỹ năng hybrid cao"},
+  "operations manager":{cat:"Operations",match:95,demand:"Thấp",demandScore:32,difficulty:58,diffLabel:"Trung bình",diffSub:"Kinh nghiệm quan trọng"}
+};
+
+// ─── CHARTS ─────────────────────────────────────────────────────────────────
+let trendChart, skillCountryChart;
+
+function buildTrendChart(data) {
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.map(d => d.m),
+      datasets: [{
+        data: data.map(d => d.count),
+        borderColor: '#2563eb',
+        backgroundColor: 'rgba(37,99,235,.08)',
+        borderWidth: 2,
+        pointRadius: 3,
+        pointBackgroundColor: '#2563eb',
+        pointBorderColor: '#fff',
+        pointBorderWidth: 2,
+        tension: 0.35,
+        fill: true
+      },{
+        data: data.map(d => d.count * 0.85),
+        borderColor: 'rgba(37,99,235,.3)',
+        borderWidth: 1,
+        borderDash: [4,4],
+        pointRadius: 0,
+        tension: 0.35,
+        fill: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#1f2937', titleColor: '#f9fafb', bodyColor: '#d1d5db',
+        padding: 10, cornerRadius: 8,
+        callbacks: { label: ctx => ` ${ctx.parsed.y.toLocaleString()} tin tuyển dụng` }
+      }},
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, color: '#9ca3af', maxRotation: 0 }},
+        y: { grid: { color: '#f3f4f6' }, ticks: { font: { size: 10 }, color: '#9ca3af' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function buildSkillCountryChart() {
+  const ctx = document.getElementById('skillCountryChart').getContext('2d');
+  if (skillCountryChart) skillCountryChart.destroy();
+  const countries = Object.keys(RAW.skillByCountry);
+  const skillKeys = Object.keys(RAW.skills);
+  const colors = ['#3b82f6','#8b5cf6','#06b6d4','#f97316','#10b981','#f43f5e','#a3e635','#fbbf24','#ec4899'];
+  skillCountryChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: countries,
+      datasets: skillKeys.map((sk, i) => ({
+        label: sk,
+        data: countries.map(c => RAW.skillByCountry[c][sk] || 0),
+        backgroundColor: colors[i],
+        borderRadius: 3
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 }, padding: 8 } }},
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { font: { size: 11 } }},
+        y: { stacked: true, grid: { color: '#f3f4f6' }, ticks: { font: { size: 10 } }}
+      }
+    }
+  });
+}
+
+function drawGauge(score, color) {
+  const canvas = document.getElementById('gaugeCanvas');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h - 4, r = 38;
+  // BG arc
+  ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 0); ctx.lineWidth = 10;
+  ctx.strokeStyle = '#e5e7eb'; ctx.stroke();
+  // Score arc
+  const pct = score / 100;
+  ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, Math.PI + Math.PI * pct);
+  ctx.strokeStyle = color || '#16a34a'; ctx.lineCap = 'round'; ctx.stroke();
+}
+
+// ─── RENDER ─────────────────────────────────────────────────────────────────
+function renderBarList(id, items, colorClass = '') {
+  const max = Math.max(...Object.values(items));
+  const el = document.getElementById(id);
+  el.innerHTML = Object.entries(items).slice(0, 5).map(([k, v]) => `
+    <div class="bar-item">
+      <div class="bar-item-header">
+        <span class="bar-item-label">${k}</span>
+        <span class="bar-item-val">${v.toLocaleString()} Công việc</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill ${colorClass}" style="width:${(v/max*100).toFixed(1)}%"></div></div>
+    </div>`).join('');
+}
+
+function renderSkillOverview() {
+  const skills = RAW.skills;
+  const max = Math.max(...Object.values(skills));
+  const colors = ['#3b82f6','#8b5cf6','#06b6d4','#f97316','#10b981','#f43f5e','#a3e635','#fbbf24','#ec4899'];
+  document.getElementById('skillOverview').innerHTML = Object.entries(skills).map(([name, count], i) => `
+    <div class="skill-chip">
+      <div class="skill-chip-name">${name}</div>
+      <div class="skill-chip-bar"><div class="skill-chip-fill" style="width:${(count/max*100).toFixed(0)}%;background:${colors[i]};height:4px;border-radius:99px;"></div></div>
+      <div class="skill-chip-count">${count.toLocaleString()} tin tuyển dụng</div>
+    </div>`).join('');
+}
+
+function switchSkillView(view, el) {
+  document.querySelectorAll('#skillTabs .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  if (view === 'overview') {
+    document.getElementById('skillOverview').style.display = 'grid';
+    document.getElementById('skillCountryView').style.display = 'none';
+  } else {
+    document.getElementById('skillOverview').style.display = 'none';
+    document.getElementById('skillCountryView').style.display = 'block';
+    setTimeout(buildSkillCountryChart, 50);
+  }
+}
+
+// ─── ANALYSIS ───────────────────────────────────────────────────────────────
+function runAnalysis() {
+  const overlay = document.getElementById('loadingOverlay');
+  overlay.classList.add('show');
+  setTimeout(() => {
+    overlay.classList.remove('show');
+    applyAnalysis();
+  }, 800);
+}
+
+function applyAnalysis() {
+  const kw = document.getElementById('keyword').value.trim() || 'Sales Manager';
+  const month = document.getElementById('selMonth').value;
+  const year = document.getElementById('selYear').value;
+  const country = document.getElementById('selCountry').value;
+  const kwKey = kw.toLowerCase();
+
+  // Find closest match
+  let info = KW_MAP[kwKey];
+  if (!info) {
+    // fuzzy match
+    for (const [k, v] of Object.entries(KW_MAP)) {
+      if (kwKey.includes(k) || k.includes(kwKey)) { info = v; break; }
+    }
+    if (!info) info = KW_MAP["sales manager"];
+  }
+
+  const monthNames = ['','Tháng 1','Tháng 2','Tháng 3','Tháng 4','Tháng 5','Tháng 6','Tháng 7','Tháng 8','Tháng 9','Tháng 10','Tháng 11','Tháng 12'];
+  const countryLabel = country === 'all' ? 'Tất cả ASEAN-6' : country;
+
+  document.getElementById('resultTitle').textContent = kw;
+  document.getElementById('resultSub').textContent = `${monthNames[month]}/${year} · ${countryLabel}`;
+  document.getElementById('resultCategory').textContent = info.cat;
+  document.getElementById('resultMatch').textContent = `${info.match.toLocaleString()} Công việc tuyển dụng khớp từ khóa`;
+
+  // Trend
+  const trendData = country === 'all' ? RAW.monthly : RAW.monthly.map(d => ({m: d.m, count: Math.round(d.count * (RAW.country[country]||1617) / 12372)}));
+  buildTrendChart(trendData);
+  const last = trendData[trendData.length - 1].count;
+  const prev = trendData[trendData.length - 2].count;
+  const changePct = prev > 0 ? Math.round((last - prev) / prev * 100) : 0;
+  document.getElementById('changeBadge').textContent = `${changePct >= 0 ? '+' : ''}${changePct}% so với tháng trước`;
+
+  const avg = Math.round(trendData.reduce((a, b) => a + b.count, 0) / trendData.length);
+  document.getElementById('avgPerMonth').textContent = avg.toLocaleString();
+  const avgCh = Math.round((trendData[trendData.length-1].count - trendData[0].count) / (trendData.length - 1));
+  document.getElementById('avgChange').textContent = (avgCh >= 0 ? '+' : '') + avgCh.toLocaleString();
+  const maxC = Math.max(...trendData.map(d => d.count));
+  const minC = Math.min(...trendData.map(d => d.count));
+  document.getElementById('trendNote').textContent = `Xu hướng: Tăng mạnh · Cao nhất: ${maxC.toLocaleString()} · Thấp nhất: ${minC.toLocaleString()}`;
+
+  // Demand
+  document.getElementById('demandLevel').textContent = info.demand;
+  document.getElementById('demandLevel').style.color = info.demand === 'Cao' ? 'var(--orange)' : info.demand === 'Trung bình' ? 'var(--blue)' : 'var(--gray-500)';
+  document.getElementById('demandSub').textContent = `${info.match.toLocaleString()} Công việc · chỉ số ${info.demandScore}/100`;
+  document.getElementById('demandBar').style.width = info.demandScore + '%';
+
+  // Gauge
+  const gaugeColor = info.difficulty < 40 ? '#16a34a' : info.difficulty < 65 ? '#f97316' : '#ef4444';
+  document.getElementById('gaugeScore').textContent = info.difficulty;
+  document.getElementById('gaugeScore').style.color = gaugeColor;
+  document.getElementById('gaugeLabel').textContent = info.diffLabel;
+  document.getElementById('gaugeLabel').style.color = gaugeColor;
+  document.getElementById('gaugeSub').textContent = info.diffSub;
+  setTimeout(() => drawGauge(info.difficulty, gaugeColor), 50);
+
+  // Country & Level bars
+  const countryData = country === 'all' ? RAW.country : {[country]: RAW.country[country]};
+  renderBarList('countryList', countryData);
+  renderBarList('levelList', RAW.level, 'green');
+  renderBarList('jobTypeList', RAW.jobType, 'orange');
+}
+
+function setKeyword(kw) {
+  document.getElementById('keyword').value = kw;
+  runAnalysis();
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  applyAnalysis();
+  renderSkillOverview();
+  // Enter to analyze
+  document.getElementById('keyword').addEventListener('keydown', e => {
+    if (e.key === 'Enter') runAnalysis();
+  });
+});
+</script>
+</body>
+</html>
